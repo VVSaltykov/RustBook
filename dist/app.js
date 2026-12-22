@@ -24,7 +24,7 @@ function search(saved){
 let input=$('input');input.value='';input.placeholder=saved?'Поиск в закладках':'Найти тему, метод или пример'
 input.oninput=()=>{
 let q=input.value.toLowerCase().trim()
-$('#results').innerHTML=course.filter(c=>(!saved||marks.includes(c.id))&&(c.group+' '+c.title+' '+chapterText(c)).toLowerCase().includes(q)).map(webEntry).join('')+book.filter(b=>(!saved||marks.includes(b.id))&&Object.values(b).join(' ').toLowerCase().includes(q)).map(b=>card(b)).join('')||'<p>'+(saved&&!marks.length?'Добавьте главу в закладки с помощью значка рядом с заголовком.':'Ничего не найдено')+'</p>';icons()
+$('#results').innerHTML=rustHits(q,saved)+course.filter(c=>(!saved||marks.includes(c.id))&&(c.group+' '+c.title+' '+chapterText(c)).toLowerCase().includes(q)).map(webEntry).join('')+book.filter(b=>(!saved||marks.includes(b.id))&&Object.values(b).join(' ').toLowerCase().includes(q)).map(b=>card(b)).join('')||'<p>'+(saved&&!marks.length?'Добавьте главу в закладки с помощью значка рядом с заголовком.':'Ничего не найдено')+'</p>';icons()
 }
 input.onkeydown=e=>{if(e.key==='Enter')$('#results a')?.click()}
 input.oninput();dialog.showModal();input.focus()
@@ -99,10 +99,11 @@ select('rust')
 const editBox='<div class="editor" id="editor"></div><div id="sqlhelp" hidden><p>SQLite создаёт чистую базу перед каждым запуском. В результате столбцы разделены пробелом.</p>'+snippet(schema+'\n'+seed,'sql')+'</div>'
 const privacy='<p class="sub">Rust запускается в локальном контейнере. Используйте только доверенный код.</p>'
 function render(){
-let [route,id]=(location.hash.slice(1)||get('lastChapter','web/start')).split('/'),task=route==='task',sandbox=route==='sandbox',practice=route==='practice'
+let [route,id]=(location.hash.slice(1)||'rust/start').split('/'),task=route==='task',sandbox=route==='sandbox',practice=route==='practice'
 let b=book.find(x=>x.id===(task?id:route))||book[0],intro=b===book[0],next=book[book.indexOf(b)+1]
 current=b
-$$('nav a').forEach((a,i)=>a.classList.toggle('on',i===(route==='web'?0:task||practice?2:sandbox?3:1)))
+$$('nav a').forEach((a,i)=>a.classList.toggle('on',i===(route==='rust'?0:route==='web'?1:sandbox?3:2)))
+if(route==='rust')return rustReader(id)
 if(route==='web')return webReader(id)
 sidebar(practice||sandbox?null:b)
 let html=''
@@ -114,14 +115,14 @@ html='<h1>Песочница</h1><p>Экспериментируйте с Rust �
 html='<div class="crumb row"><a href="#practice">Практика</a>'+icon('chevron-right')+b.group+'</div><h1>'+b.title+'</h1><p>'+b.task+'</p><div class="taskHead row">Ожидаемый вывод <pre id="expected"></pre></div>'+editBox+'<p class="sub">Проверяется только совпадение вывода.'+(b.sql?' Во вкладке SQL решите ту же задачу запросом.':'')+'</p>'+privacy+'<details class="hint"><summary>Подсказка'+icon('chevron-down')+'</summary><p>'+esc(b.details)+'</p></details><details class="hint"><summary>Решение на Rust'+icon('chevron-down')+'</summary>'+snippet(b.solution,'rust')+'</details><div class="links row"><a href="#'+b.id+'">К теории</a><a href="'+(next?'#task/'+next.id:'#practice')+'">'+(next?'Следующая задача':'Все задачи')+'</a></div>'
 }else{
 html='<div class="crumb row"><a href="#intro">'+icon('book-open')+'</a>'+icon('chevron-right')+b.group+icon('chevron-right')+'<span>'+b.title+'</span>'+btn('mark','bookmark','Сохранить в закладках')+'</div>'
-if(intro)html+='<section class="hero"><div><h1>Введение в Rust</h1><p>'+b.intro+'</p><div class="badges row"><a class="badge" href="https://doc.rust-lang.org/stable/releases.html" target="_blank">'+icon('package')+'Rust 1.100.1</a><span class="badge">'+icon('code-xml')+'Для C#-разработчиков</span></div></div><img src="ferris.png" alt="Краб Феррис с ноутбуком в горах"></section><h2>Первая программа</h2><p>Начнём с простого приветствия. Переключайтесь между вкладками <strong>Rust</strong> и <strong>C#</strong>, чтобы сравнить синтаксис, или измените код и запустите его прямо здесь.</p>'
+if(intro)html+='<section class="hero"><div><h1>Введение в Rust</h1><p>'+b.intro+'</p><div class="badges row"><a class="badge" href="https://doc.rust-lang.org/stable/releases.html" target="_blank">'+icon('package')+'Rust 1.100.1</a><span class="badge">'+icon('code-xml')+'Практикум</span></div></div><img src="ferris.png" alt="Краб Феррис с ноутбуком в горах"></section><h2>Первая программа</h2><p>Начнём с простого приветствия. Переключайтесь между вкладками <strong>Rust</strong> и <strong>C#</strong>, чтобы сравнить синтаксис, или измените код и запустите его прямо здесь.</p>'
 else html+='<h1>'+b.title+'</h1><p>'+esc(b.intro)+'</p><h2>'+(b.id==='pg'?'Фильтрация на SQLite':'Пример кода')+'</h2>'
 html+=editBox+'<div class="note"><strong class="row">'+icon('lightbulb')+(intro?'Если вы знакомы с C#':'На что обратить внимание')+'</strong><p>'+(intro?'Вместо <code>Console.WriteLine()</code> здесь используется <code>println!()</code>. Восклицательный знак отличает макрос от обычной функции. Тип переменной <code>name</code> компилятор выводит сам, как при использовании <code>var</code> в C#.':esc(b.details))+'</p></div>'
 if(intro)html+='<h2>Как устроена программа</h2><p>'+b.details+'</p><h2>Кто освобождает память?</h2><p>В .NET сборщик мусора находит объекты, ставшие недоступными. В Rust компилятор проверяет, кто владеет данными и как долго их можно заимствовать. Например, локальная String обычно освобождает свой буфер при выходе из блока. В следующих главах разберём, когда данные перемещаются и когда достаточно ссылки.</p>'
 html+='<section class="expansion"><h2>'+esc(b.deep[0])+'</h2><p>'+esc(b.deep[1])+'</p><p>'+esc(b.deep[2])+'</p><a class="card" href="#'+b.web.id+'">'+icon('globe')+b.web.title+'<small>Веб-разработка</small></a></section>'
-html+='<h2>Шпаргалка для C#</h2><div class="table"><table><thead><tr><th>C# и .NET</th><th>Rust</th><th>Что учитывать</th></tr></thead><tbody>'+b.reference.split(';').map(r=>'<tr>'+r.split('|').map(v=>'<td>'+esc(v.replaceAll('¦','|'))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+html+='<details class="hint"><summary>Сравнение с C#</summary><div class="table"><table><thead><tr><th>C# и .NET</th><th>Rust</th><th>Что учитывать</th></tr></thead><tbody>'+b.reference.split(';').map(r=>'<tr>'+r.split('|').map(v=>'<td>'+esc(v.replaceAll('¦','|'))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>'
 for(let [name,s,l,desc] of extras[b.id]||[])html+='<h3>'+name+'</h3>'+snippet(s,l)+(desc?'<p>'+desc+'</p>':'')
-html+='<h2>Задача</h2><p>'+esc(b.task)+'</p><div class="links row"><a href="#task/'+b.id+'">'+icon('square-check-big')+'Решить задачу</a><a class="source" href="'+b.path+'" target="_blank" rel="noopener">Документация'+icon('external-link')+'</a></div>'+privacy+'<div class="links row"><button id="complete"></button>'+(next?'<a href="#'+next.id+'">Далее · '+next.title+'</a>':'<a href="#practice">Перейти к практике</a>')+'</div>'
+html+='<h2>Задача</h2><p>'+esc(b.task)+'</p><div class="links row"><a href="#task/'+b.id+'">'+icon('square-check-big')+'Решить задачу</a><a class="source" href="#'+theory(b)+'">Читать главу</a></div>'+privacy+'<div class="links row"><button id="complete"></button>'+(next?'<a href="#'+next.id+'">Далее · '+next.title+'</a>':'<a href="#practice">Перейти к практике</a>')+'</div>'
 }
 $('main').innerHTML='<article>'+html+'</article>'
 document.title=(practice?'Практика':sandbox?'Песочница':(task?'Задача · ':'')+b.title)+' · RustBook'
@@ -136,5 +137,3 @@ $('#complete').onclick=()=>{toggle(done,b.id);set('done',done);sidebar(b);update
 }
 icons();scrollTo(0,0)
 }
-webMarks=get('webDone',[])
-onhashchange=render;render()

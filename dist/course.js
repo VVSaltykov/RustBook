@@ -26,6 +26,7 @@ function webReader(id){
   const jumps=[],examples=[]
   const body=c.blocks.map(b=>{
     if(typeof b==='object'){
+      if(b.lang==='csharp')return '<details class="hint"><summary>Сравнение с C#</summary>'+snippet(b.code,b.lang)+'</details>'
       const runnable=b.lang==='rust'&&b.code.includes('fn main()')&&c.id!=='web/first'
       const button=runnable?'<button class="try" data-example="'+(examples.push(b.code)-1)+'">'+icon('play')+'Изменить и запустить</button>':''
       return '<div class="codeWrap">'+(b.file?'<div class="fileLabel">'+icon('file-code')+b.file+'</div>':'')+snippet(b.code,b.lang||sourceLang(b.file))+button+'</div>'
@@ -40,7 +41,7 @@ function webReader(id){
     return '<p>'+inline(b)+'</p>'
   }).join('')
   const crumb='<div class="crumb row"><a href="#web/start">'+icon('book-open')+'Курс</a>'+icon('chevron-right')+c.group+btn('mark','bookmark','Сохранить главу')+'</div>'
-  const cover='<section class="hero"><div><h1>Веб-разработка<br>на Rust</h1><p>От первого обработчика до приложения с авторизацией и PostgreSQL. Разбираем на примерах из C# и ASP.NET Core.</p><div class="badges row"><span class="badge">Axum 0.8</span><span class="badge">SQLx 0.8</span><span class="badge">Rust 2024</span></div></div><img src="ferris.png" alt="Феррис с ноутбуком"></section>'
+  const cover='<section class="hero"><div><h1>Веб-разработка<br>на Rust</h1><p>От первого обработчика до приложения с авторизацией и PostgreSQL. Разбираем запросы, сессии и транзакции на Rust.</p><div class="badges row"><span class="badge">Axum 0.8</span><span class="badge">SQLx 0.8</span><span class="badge">Rust 2024</span></div></div><img src="ferris.png" alt="Феррис с ноутбуком"></section>'
   const resume=course.find(x=>!webMarks.includes(x.id))
   const actions='<div class="courseActions row"><a class="primary" href="#web/run">'+icon('rocket')+'Запуск проекта</a><a href="Taskbook.zip" download>'+icon('download')+'Скачать проект</a>'+
     (resume&&resume!==c&&n===0?'<a href="#'+resume.id+'">Продолжить чтение</a>':'')+'</div>'

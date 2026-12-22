@@ -51,3 +51,21 @@ header{gap:clamp(6px,1.1vw,18px)}
 @media(max-width:800px){.reader .hero img{width:98%}.reader .hero{margin-top:0}.reader .hero h1{font-size:2rem}.reader .hero>div{width:100%}.reader .badges{flex-wrap:wrap}.reader>p{font-size:1rem}.courseActions{gap:16px}.reader .snippet pre{font-size:.845rem}.reader h2{font-size:1.35rem}.reader .hint{padding:0 10px}.reader .links{gap:16px}.reader .crumb{flex-wrap:wrap}}
 
 .expansion p{margin:14px 0}.expansion .card{margin-top:22px}
+
+.rusttext{overflow-wrap:anywhere}
+#prose{max-width:76ch;color:var(--text);line-height:1.78}
+#prose p{margin:1em 0;line-height:inherit}
+#prose :is(h1,h2,h3,h4){margin:1.75em 0 .55em;color:var(--fg);scroll-margin-top:calc(var(--h) + 22px);line-height:1.35}
+#prose h3{font-size:1.32rem}
+#prose h4{font-size:1.13rem}
+#prose :is(ul,ol){padding-left:1.5em}
+#prose li{margin:.5em 0}
+#prose blockquote{margin:1.5em 0;padding:.3em 1.3em;background:var(--side);border-left:3px solid var(--accent)}
+#prose img{display:block;max-width:100%;height:auto;margin:1.5rem auto;background:white;border-radius:12px;padding:12px}
+#prose a,.edition a,.rusttext .sub a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#prose .filename,#prose .caption,.edition{color:var(--muted);font-size:.91rem;line-height:1.6}
+.edition{margin:1rem 0 1.6rem}
+#prose .snippet pre{overflow:auto;line-height:1.6}
+#contents summary{white-space:normal;line-height:1.4}
+.rusttext .links,.rusttext .courseActions,.rusttext .crumb{flex-wrap:wrap}
+#outline .parts{padding:1rem}
