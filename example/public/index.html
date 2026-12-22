@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои задачи · Taskbook</title>
+<style>
+*{box-sizing:border-box}body{max-width:680px;margin:6vh auto;padding:1rem;background:#f8f8f6;color:#242222;font:1rem/1.5 system-ui}
+main{border-radius:1rem;padding:clamp(16px,5vw,36px);background:white;box-shadow:0 6px 25px #3127130e}
+h1{letter-spacing:-.05em;margin:0}form,li,header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+input,button{padding:.75rem;font:inherit;border:1px solid #d6d6d6;border-radius:9px}
+input{min-width:0;flex:1 1 11rem}button{cursor:pointer;background:white}
+button[type=submit]{color:white;background:#bc4319;border-color:transparent}
+ul{list-style:none;padding:0}li{padding:.9rem 0;border-bottom:1px solid #eee}li span{flex:1;overflow-wrap:anywhere}
+header{justify-content:space-between}#message{color:#932f10}small{color:#a0401e;font-weight:bold}
+</style>
+<main><small>RustBook / Taskbook</small>
+<p role="status" id="message"></p>
+<section id="gate">
+<h1>Мои задачи</h1>
+<p>Для первого входа придумайте учебный логин и пароль. Данные хранятся в вашей PostgreSQL.</p>
+<form id="signin">
+<input name="login" aria-label="Логин" placeholder="Логин, например alice" autocomplete="username" required>
+<input name="password" aria-label="Пароль" placeholder="Пароль от 12 символов" type="password" autocomplete="current-password" required>
+<button type="submit" value="login">Войти</button><button value="register">Регистрация</button>
+</form></section>
+<section hidden id="board">
+<header><h1>Мои задачи</h1><button id="leave">Выйти</button></header>
+<p>Список виден только владельцу.</p>
+<form id="add"><input name="title" placeholder="Что нужно сделать?" aria-label="Задача" required><button type="submit">Добавить</button></form>
+<ul></ul><button id="more" hidden>Ещё задачи</button>
+</section></main>
+<script>
+const $ = s => document.querySelector(s)
+let before
+async function api(path, method = 'GET', body) {
+    const response = await fetch('/api/' + path, {
+        method, headers: {'Content-Type':'application/json','X-Taskbook':'1'},
+        body: JSON.stringify(body)
+    })
+    const text = await response.text()
+    const result = text && response.headers.get('content-type')?.includes('application/json')
+        ? JSON.parse(text) : text
+    if (response.status === 401) show(false)
+    if (!response.ok) throw Error(result.error || text || response.status)
+    return result
+}
+function show(online) {
+    $('#gate').hidden = online
+    $('#board').hidden = !online
+    if (!online) $('ul').replaceChildren()
+}
+async function run(action) {
+    $('#message').textContent = ''
+    try { await action() }
+    catch (e) { $('#message').textContent = e.message }
+}
+function draw(task) {
+    const row = document.createElement('li')
+    const label = document.createElement('span')
+    label.textContent = task.title
+    if (task.done) label.style.textDecoration = 'line-through'
+    function button(text, method, data) {
+        const b = document.createElement('button')
+        b.textContent = text
+        b.onclick = () => run(async () => {
+            try { await api('tasks/' + task.id, method, data) }
+            finally { await load() }
+        })
+        row.append(b)
+    }
+    row.append(label)
+    button(task.done ? 'Вернуть' : 'Готово', 'PATCH', {done:!task.done,version:task.version})
+    button('Удалить', 'DELETE')
+    $('ul').append(row)
+}
+async function load(append = false) {
+    const tasks = await api(append ? 'tasks?before=' + before : 'tasks')
+    show(true)
+    if (!append) $('ul').replaceChildren()
+    tasks.forEach(draw)
+    before = tasks.at(-1)?.id
+    $('#more').hidden = tasks.length < 20
+}
+$('#signin').onsubmit = e => {
+    e.preventDefault()
+    const data = Object.fromEntries(new FormData(e.target))
+    run(async () => {
+        if (e.submitter.value === 'register') await api('register','POST',data)
+        await api('login','POST',data)
+        $('#signin').reset()
+        await load()
+    })
+}
+$('#add').onsubmit = e => {
+    e.preventDefault()
+    const data = Object.fromEntries(new FormData(e.target))
+    run(async () => {
+        await api('tasks','POST',data)
+        $('#add').reset()
+        await load()
+    })
+}
+$('#leave').onclick = () => run(async () => { await api('logout','POST'); show(false) })
+$('#more').onclick = () => run(() => load(true))
+load().catch(e => { if ($('#gate').hidden || !e.message.startsWith('Войдите')) $('#message').textContent = e.message })
+</script></html>

@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+const base = "http://127.0.0.1:" + (process.env.TASKBOOK_PORT || 9090);
+
+function client() {
+    let cookie = "";
+    return async (method, path, status, data, header = true) => {
+        const headers = { cookie, "content-type": "application/json" };
+        if (header) headers["x-taskbook"] = "1";
+        const r = await fetch(base + path, { method, headers, body: JSON.stringify(data) });
+        const text = await r.text();
+        assert.equal(r.status, status, method + " " + path + " " + r.status + " " + text);
+        const value = r.headers.get("set-cookie");
+        if (value) cookie = value.split(";")[0];
+        return text && r.headers.get("content-type")?.includes("application/json") ? JSON.parse(text) : text;
+    };
+}
+const a = client(), b = client();
+const credentials = () => ({login:"u" + randomUUID().slice(0,8), password:randomUUID()});
+const alice = credentials(), bob = credentials();
+await a("GET", "/ready", 200);
+await a("GET", "/api/tasks", 401);
+await a("POST", "/api/register", 403, alice, false);
+await a("POST", "/api/register", 201, alice);
+await a("POST", "/api/register", 409, alice);
+await a("POST", "/api/login", 401, {...alice,password:randomUUID()});
+await a("POST", "/api/login", 204, alice);
+await b("POST", "/api/register", 201, bob);
+await b("POST", "/api/login", 204, bob);
+await a("POST", "/api/tasks", 422, {title:"  "});
+await a("POST", "/api/tasks", 422, {title:"ok",owner_id:1});
+await a("POST", "/api/tasks", 413, {title:"x".repeat(17000)});
+const first = await a("POST", "/api/tasks", 201, {title:"  План  "});
+assert.equal(first.title, "План");
+const second = await a("POST", "/api/tasks", 201, {title:"Вторая"});
+const path = "/api/tasks/" + first.id;
+assert.deepEqual(await a("GET", path, 200), first);
+assert.deepEqual(await a("GET","/api/tasks?limit=1&before="+second.id,200),[first]);
+await a("GET", "/api/tasks?limit=0", 422);
+await a("GET", "/api/tasks/abc", 400);
+await b("GET", path, 404);
+await b("PATCH", path, 404, {done:true,version:1});
+await b("DELETE", path, 404);
+assert.deepEqual(await b("GET","/api/tasks",200),[]);
+const updated = await a("PATCH", path, 200, {done:true,version:1});
+assert.equal(updated.version,2);
+await a("PATCH", path, 409, {done:false,version:1});
+assert.deepEqual(await a("GET","/api/tasks?done=true",200),[updated]);
+await a("DELETE", path, 204);
+await a("GET", path, 404);
+await a("POST", "/api/logout", 204);
+await a("GET", "/api/tasks", 401);
+console.log("OK: sessions, validation, ownership, paging, versioning, logout");

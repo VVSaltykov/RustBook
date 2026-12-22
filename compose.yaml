@@ -39,6 +39,37 @@ services:
       TOKIO_WORKER_THREADS: "2"
     restart: unless-stopped
 
+  taskbook:
+    profiles: [app]
+    build: ./example
+    ports:
+      - "127.0.0.1:${TASKBOOK_PORT:-9090}:9090"
+    environment:
+      DATABASE_URL: postgres://taskbook:taskbook_local@taskdb:5432/taskbook
+      BIND: 0.0.0.0:9090
+    networks: [tasks]
+    depends_on:
+      taskdb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  taskdb:
+    profiles: [app]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: taskbook
+      POSTGRES_PASSWORD: taskbook_local
+      POSTGRES_DB: taskbook
+    volumes:
+      - taskdata:/var/lib/postgresql/data
+    networks: [tasks]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskbook -d taskbook -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   postgres:
     image: postgres:17-alpine
     profiles: [db]
@@ -60,7 +91,9 @@ services:
 
 volumes:
   pgdata:
+  taskdata:
 networks:
+  tasks:
   frontend:
   execution:
     internal: true
