@@ -1,0 +1,67 @@
+name: rustbook
+services:
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    depends_on:
+      compiler:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${RUSTBOOK_PORT:-8090}:8080"
+    networks: [frontend, execution]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  compiler:
+    build: ./compiler
+    networks: [execution]
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:exec,size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 96
+    mem_limit: 1g
+    cpus: 2
+    environment:
+      TOKIO_WORKER_THREADS: "2"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: [db]
+    environment:
+      POSTGRES_USER: rustbook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rustbook_local}
+      POSTGRES_DB: rust_scores
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rustbook -d rust_scores"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+networks:
+  frontend:
+  execution:
+    internal: true
+  database:
