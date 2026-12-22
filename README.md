@@ -69,3 +69,16 @@ gh repo create RustBook --private --source=. --remote=origin --push
 ```
 
 Если проект уже клонирован из Git, пропустите инициализацию и создание первого коммита.
+
+## Импорт готовой истории Git
+
+Если вы скачали `RustBook.bundle`, в отдельном каталоге с этим файлом выполните следующие команды. В отличие от ZIP, файл bundle уже содержит коммиты. При авторизации проверьте, что GitHub CLI использует ваш личный аккаунт.
+
+```sh
+git clone -b main RustBook.bundle RustBook
+cd RustBook
+git remote rename origin bundle
+gh auth login
+gh auth status
+gh repo create RustBook --private --source=. --remote=origin --push
+```
